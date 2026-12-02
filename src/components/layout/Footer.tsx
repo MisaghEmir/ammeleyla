@@ -9,8 +9,8 @@ const quickLinks = [
 ];
 
 const customerLinks = [
-  { title: "حساب کاربری", href: "/account" },
-  { title: "سفارش‌های من", href: "/account/orders" },
+  { title: "حساب کاربری", href: "/profile" },
+  { title: "سفارش‌های من", href: "/profile/orders" },
   { title: "علاقه‌مندی‌ها", href: "/account/wishlist" },
   { title: "سبد خرید", href: "/cart" },
 ];

@@ -35,7 +35,7 @@ const posts = [
     title: "چطور یک مانتوی مناسب برای خودمان انتخاب کنیم؟",
     description:
       "راهنمای انتخاب مانتو بر اساس فرم بدن، فصل، رنگ و سبک شخصی.",
-    image: "/images/blog/blog-1.jpg",
+    image: "/images/blog-1.jpg",
     category: "راهنمای خرید",
     date: "۱۴۰۵/۰۷/۱۰",
   },
@@ -44,7 +44,7 @@ const posts = [
     title: "راهنمای ست کردن رنگ لباس؛ از کجا شروع کنیم؟",
     description:
       "با چند قانون ساده می‌توانید رنگ لباس‌ها را حرفه‌ای‌تر با هم ست کنید.",
-    image: "/images/blog/blog-2.jpg",
+    image: "/images/blog-2.jpg",
     category: "استایل",
     date: "۱۴۰۵/۰۷/۰۵",
   },
@@ -53,7 +53,7 @@ const posts = [
     title: "راهنمای انتخاب لباس مناسب برای فصل تابستان",
     description:
       "چه لباس‌هایی برای روزهای گرم تابستان انتخاب بهتری هستند؟",
-    image: "/images/blog/blog-3.jpg",
+    image: "/images/blog-3.jpg",
     category: "مد و فشن",
     date: "۱۴۰۵/۰۶/۲۸",
   },
