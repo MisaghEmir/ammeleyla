@@ -9,9 +9,9 @@ import {
   Carousel,
   CarouselContent,
   CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
 } from "@/components/ui/carousel";
+
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const slides = [
   {
@@ -75,7 +75,7 @@ export default function HeroSlider() {
           loop: true,
           direction: "rtl",
         }}
-        className="w-full"
+        className="relative w-full"
       >
         <CarouselContent className="ml-0">
           {slides.map((slide, index) => (
@@ -126,27 +126,29 @@ export default function HeroSlider() {
           ))}
         </CarouselContent>
 
-        <CarouselPrevious
-          className="
-            right-6 left-auto bottom-2 top-auto
-            h-11 w-11 -translate-y-1/2
-            rounded-full border-0 bg-white/90
-            text-black shadow-lg
-            hover:bg-[#f72568] hover:text-white
-          "
-        />
+        {/* Navigation */}
+        <div className="absolute bottom-5 right-5 z-30 flex items-center gap-2 sm:bottom-7 sm:right-8">
+          <button
+            type="button"
+            onClick={() => api?.scrollPrev()}
+            aria-label="اسلاید قبلی"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-[#e60a54]"
+          >
+            <ChevronRight size={20} strokeWidth={2} />
+          </button>
 
-        <CarouselNext
-          className="
-            left-6 right-auto bottom-2 top-auto
-            h-11 w-11 -translate-y-1/2
-            rounded-full border-0 bg-white/90
-            text-black shadow-lg
-            hover:bg-[#f72568] hover:text-white
-          "
-        />
+          <button
+            type="button"
+            onClick={() => api?.scrollNext()}
+            aria-label="اسلاید بعدی"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-[#e60a54]"
+          >
+            <ChevronLeft size={20} strokeWidth={2} />
+          </button>
+        </div>
 
-        <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
+        {/* Pagination */}
+        <div className="absolute bottom-7 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
           {slides.map((slide, index) => (
             <button
               key={slide.title}

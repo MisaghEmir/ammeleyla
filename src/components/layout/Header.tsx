@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Logo from "./Logo";
 import SearchBox from "./SearchBox";
+import { useCartStore } from "@/store/cartStore";
 
 const navItems = [
   { title: "فروشگاه", href: "/products" },
@@ -18,21 +19,39 @@ export default function Header() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const cartCount = useCartStore((state) => state.itemCount);
+  const fetchCart = useCartStore((state) => state.fetchCart);
+  const clearCart = useCartStore((state) => state.clearCart);
+
   useEffect(() => {
     const checkLogin = () => {
-      setIsLoggedIn(Boolean(localStorage.getItem("accessToken")));
+      const loggedIn = Boolean(localStorage.getItem("accessToken"));
+
+      setIsLoggedIn(loggedIn);
+
+      if (loggedIn) {
+        fetchCart();
+      } else {
+        clearCart();
+      }
     };
 
     checkLogin();
 
+    const handleCartUpdate = () => {
+      fetchCart();
+    };
+
     window.addEventListener("storage", checkLogin);
     window.addEventListener("auth-changed", checkLogin);
+    window.addEventListener("cart-updated", handleCartUpdate);
 
     return () => {
       window.removeEventListener("storage", checkLogin);
       window.removeEventListener("auth-changed", checkLogin);
+      window.removeEventListener("cart-updated", handleCartUpdate);
     };
-  }, []);
+  }, [fetchCart, clearCart]);
 
   return (
     <header className="relative z-50 bg-white">
@@ -40,7 +59,6 @@ export default function Header() {
       <div className="border-b border-[#F2E8E5]">
         <div className="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-12">
           <div className="flex min-h-[76px] items-center justify-between gap-3 sm:min-h-[88px] sm:gap-6">
-
             {/* Logo */}
             <div className="flex h-16 flex-1 items-center sm:h-20">
               <Logo />
@@ -53,7 +71,6 @@ export default function Header() {
 
             {/* Actions */}
             <div className="flex items-center gap-1 sm:gap-2">
-
               {/* Account */}
               <Link
                 href={isLoggedIn ? "/profile" : "/login"}
@@ -65,7 +82,7 @@ export default function Header() {
 
               {/* Favorites */}
               <Link
-              href="/account/wishlist"
+                href="/account/wishlist"
                 aria-label="علاقه‌مندی‌ها"
                 className="flex h-10 w-10 items-center justify-center rounded-full text-[#292524] transition hover:bg-[#FFF0F4] hover:text-[#E85D83]"
               >
@@ -75,14 +92,16 @@ export default function Header() {
               {/* Cart */}
               <Link
                 href="/cart"
-                aria-label="سبد خرید"
+                aria-label={`سبد خرید، ${cartCount} محصول`}
                 className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#292524] transition hover:bg-[#FFF0F4] hover:text-[#E85D83]"
               >
                 <CartIcon />
 
-                <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E85D83] px-1 text-[10px] font-bold text-white">
-                  0
-                </span>
+                {cartCount > 0 && (
+                  <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#E85D83] px-1 text-[10px] font-bold text-white">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
               </Link>
 
               {/* Mobile Menu */}
@@ -159,7 +178,7 @@ export default function Header() {
           </div>
 
           <div className="space-y-1">
-            {navItems.map((item, index) => (
+            {navItems.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -168,16 +187,14 @@ export default function Header() {
               >
                 {item.title}
 
-                <span className="text-[#E85D83]">
-                  ←
-                </span>
+                <span className="text-[#E85D83]">←</span>
               </Link>
             ))}
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[#F2E8E5] pt-4">
             <Link
-             href="/account/wishlist"
+              href="/account/wishlist"
               onClick={() => setMenuOpen(false)}
               className="flex items-center justify-center gap-2 rounded-xl bg-[#FFF8F3] py-3 text-xs font-bold text-[#292524]"
             >
@@ -192,6 +209,7 @@ export default function Header() {
             >
               <CartIcon />
               سبد خرید
+              {cartCount > 0 && ` (${cartCount})`}
             </Link>
           </div>
         </div>
