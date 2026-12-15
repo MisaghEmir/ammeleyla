@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -16,10 +17,10 @@ const slides = [
   {
     image: "/images/hero/hero-1.png",
     smallText: "کالکشن جدید",
-    title: "برای هر قدم",
-    highlight: "یک انتخاب خاص",
-    description: "از استایل روزمره تا استایل‌های خاص",
-    button: "خرید کنید",
+    title: "خرید آنلاین لباس",
+    highlight: "زنانه، مردانه و بچگانه",
+    description: "جدیدترین مدل‌های پوشاک و استایل را در عمه لیلا پیدا کن.",
+    button: "مشاهده محصولات",
   },
   {
     image: "/images/hero/hero-2.webp",
@@ -43,13 +44,8 @@ export default function HeroSlider() {
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
 
-  /*
-   * وقتی اسلاید با فلش یا swipe عوض شد،
-   * نقطه فعال هم تغییر می‌کند.
-   */
   const onSelect = useCallback((carouselApi: CarouselApi) => {
     if (!carouselApi) return;
-
     setCurrent(carouselApi.selectedScrollSnap());
   }, []);
 
@@ -57,7 +53,6 @@ export default function HeroSlider() {
     if (!api) return;
 
     onSelect(api);
-
     api.on("select", onSelect);
 
     return () => {
@@ -65,15 +60,15 @@ export default function HeroSlider() {
     };
   }, [api, onSelect]);
 
-  /*
-   * کلیک روی نقطه
-   */
   const goToSlide = (index: number) => {
     api?.scrollTo(index);
   };
 
   return (
-    <section className="w-full bg-white">
+    <section
+      className="w-full bg-white"
+      aria-label="معرفی فروشگاه عمه لیلا"
+    >
       <Carousel
         setApi={setApi}
         opts={{
@@ -86,29 +81,44 @@ export default function HeroSlider() {
           {slides.map((slide, index) => (
             <CarouselItem key={slide.title} className="pl-0">
               <div className="relative h-[330px] w-full overflow-hidden sm:h-[500px] lg:h-[390px]">
-                {/* IMAGE */}
-
                 <Image
                   src={slide.image}
-                  alt={slide.title}
+                  alt={`کالکشن پوشاک عمه لیلا - ${slide.smallText}`}
                   fill
                   priority={index === 0}
                   sizes="100vw"
                   className="object-cover"
                 />
 
-                {/* Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-l from-black/65 via-black/25 to-transparent" />
 
-                <div className="absolute inset-0 bg-gradient-to-l from-black/45 via-black/10 to-transparent" />
-
-                {/* CONTENT */}
-                <h1>
-                  {slide.title}
-                </h1>
-
-                <div className="absolute inset-0">
+                <div className="absolute inset-0 z-10">
                   <div className="mx-auto flex h-full max-w-7xl items-center px-6 sm:px-10 lg:px-16">
-                    <div className="mr-auto max-w-[460px] text-right text-white"></div>
+                    <div className="mr-auto max-w-[460px] text-right text-white">
+                      <span className="text-xs font-bold text-pink-300 sm:text-sm">
+                        {slide.smallText}
+                      </span>
+
+                      {index === 0 ? (
+                        <h1 className="mt-4 text-2xl font-black leading-relaxed sm:text-4xl lg:text-5xl">
+                          {slide.title}
+                          <span className="block text-pink-300">
+                            {slide.highlight}
+                          </span>
+                        </h1>
+                      ) : (
+                        <h2 className="mt-4 text-2xl font-black leading-relaxed sm:text-4xl lg:text-5xl">
+                          {slide.title}
+                          <span className="block text-pink-300">
+                            {slide.highlight}
+                          </span>
+                        </h2>
+                      )}
+
+                      <p className="mt-4 text-sm leading-7 text-white/90 sm:text-base">
+                        {slide.description}
+                      </p>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -116,51 +126,25 @@ export default function HeroSlider() {
           ))}
         </CarouselContent>
 
-        {/* Previous */}
-
         <CarouselPrevious
           className="
-             right-22
-            left-auto
-            bottom-2
-            top-auto
-            h-11
-            w-11
-            -translate-y-1/2
-            rounded-full
-            border-0
-            bg-white/90
-            text-black
-            shadow-lg
-            hover:bg-[#f72568]
-            hover:text-white
+            right-6 left-auto bottom-2 top-auto
+            h-11 w-11 -translate-y-1/2
+            rounded-full border-0 bg-white/90
+            text-black shadow-lg
+            hover:bg-[#f72568] hover:text-white
           "
         />
-
-        {/* Next */}
 
         <CarouselNext
           className="
-            left-9
-            right-10
-            bottom-2
-            top-auto
-            h-11
-            w-11
-            -translate-y-1/2
-            rounded-full
-            border-0
-            bg-white/90
-            text-black
-            shadow-lg
-            hover:bg-[#f72568]
-            hover:text-white
+            left-6 right-auto bottom-2 top-auto
+            h-11 w-11 -translate-y-1/2
+            rounded-full border-0 bg-white/90
+            text-black shadow-lg
+            hover:bg-[#f72568] hover:text-white
           "
         />
-
-        {/* =========================
-            DOTS
-        ========================= */}
 
         <div className="absolute bottom-6 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
           {slides.map((slide, index) => (
@@ -168,6 +152,7 @@ export default function HeroSlider() {
               key={slide.title}
               type="button"
               aria-label={`رفتن به اسلاید ${index + 1}`}
+              aria-current={current === index ? "true" : undefined}
               onClick={() => goToSlide(index)}
               className="flex h-6 w-6 items-center justify-center"
             >

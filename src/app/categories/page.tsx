@@ -1,5 +1,9 @@
+
 import Link from "next/link";
 import type { Metadata } from "next";
+import { api } from "@/lib/api";
+
+export const revalidate = 60;
 
 export const metadata: Metadata = {
   title: "دسته‌بندی محصولات",
@@ -17,52 +21,87 @@ export const metadata: Metadata = {
   },
 };
 
-const categories = [
-  {
-    title: "زنانه",
-    slug: "women",
-    description: "لباس و پوشاک زنانه",
-    image: "/images/categories/women.jpg",
-  },
-  {
-    title: "مردانه",
-    slug: "men",
-    description: "لباس و پوشاک مردانه",
-    image: "/images/categories/men.jpg",
-  },
-  {
-    title: "بچگانه",
-    slug: "kids",
-    description: "پوشاک کودک و نوجوان",
-    image: "/images/categories/kids.jpg",
-  },
-  {
-    title: "کفش",
-    slug: "shoes",
-    description: "انواع کفش برای استایل‌های مختلف",
-    image: "/images/categories/shoes.jpg",
-  },
-  {
-    title: "کیف",
-    slug: "bags",
-    description: "کیف‌های روزمره و مجلسی",
-    image: "/images/categories/bags.jpg",
-  },
-  {
-    title: "شال و روسری",
-    slug: "scarves",
-    description: "شال و روسری زنانه",
-    image: "/images/categories/scarves.jpg",
-  },
-  {
-    title: "اکسسوری",
-    slug: "accessories",
-    description: "اکسسوری‌های جذاب و کاربردی",
-    image: "/images/categories/accessories.jpg",
-  },
-];
+type Category = {
+  _id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  image?: string;
+  isActive?: boolean;
+};
 
-export default function CategoriesPage() {
+type CategoriesResponse = {
+  success: boolean;
+  categories?: Category[];
+};
+
+const fallbackImages: Record<string, string> = {
+  women: "/images/categories/women.jpg",
+  men: "/images/categories/men.jpg",
+  kids: "/images/categories/kids.jpg",
+  shoes: "/images/categories/shoes.jpg",
+  bags: "/images/categories/bags.jpg",
+  scarves: "/images/categories/scarves.jpg",
+  accessories: "/images/categories/accessories.jpg",
+};
+
+async function getCategories(): Promise<Category[]> {
+  try {
+    const response = await api.get<CategoriesResponse>("/categories");
+
+    const categories = response.data.categories;
+
+    if (!Array.isArray(categories)) {
+      return [];
+    }
+
+    return categories.filter(
+      (category) => category.isActive !== false
+    );
+  } catch (error) {
+    console.error("GET CATEGORIES ERROR:", error);
+    return [];
+  }
+}
+
+function CategoryImage({
+  category,
+}: {
+  category: Category;
+}) {
+  const image =
+    category.image ||
+    fallbackImages[category.slug] ||
+    "/images/categories/women.jpg";
+
+  return (
+    <div className="relative aspect-[4/3] overflow-hidden bg-neutral-100">
+      <img
+        src={image}
+        alt={`دسته‌بندی ${category.name} در عمه لیلا`}
+        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+      />
+
+      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+
+      <div className="absolute bottom-4 right-4 left-4">
+        <h2 className="text-xl font-black text-white sm:text-2xl">
+          {category.name}
+        </h2>
+
+        {category.description && (
+          <p className="mt-1 text-xs text-white/80 sm:text-sm">
+            {category.description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default async function CategoriesPage() {
+  const categories = await getCategories();
+
   return (
     <main className="min-h-screen bg-white">
       {/* Header */}
@@ -78,8 +117,7 @@ export default function CategoriesPage() {
             </h1>
 
             <p className="mt-4 text-sm leading-8 text-neutral-500 sm:text-base">
-              دسته‌بندی مورد نظر خود را انتخاب کنید و محصولات مرتبط را مشاهده
-              کنید.
+              دسته‌بندی مورد نظر خود را انتخاب کنید و محصولات مرتبط را مشاهده کنید.
             </p>
           </div>
         </div>
@@ -88,47 +126,39 @@ export default function CategoriesPage() {
       {/* Categories */}
       <section className="py-10 sm:py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-            {categories.map((category) => (
-              <Link
-                key={category.slug}
-                href={`/categories/${category.slug}`}
-                className="group overflow-hidden rounded-2xl border border-neutral-200 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-lg"
-              >
-                {/* Image */}
-                <div className="relative aspect-[4/3] overflow-hidden bg-neutral-100">
-                  <img
-                    src={category.image}
-                    alt={`دسته‌بندی ${category.title} در عمه لیلا`}
-                    className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                  />
+          {categories.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+              {categories.map((category) => (
+                <Link
+                  key={category._id}
+                  href={`/categories/${category.slug}`}
+                  className="group overflow-hidden rounded-2xl border border-neutral-200 bg-white transition duration-300 hover:-translate-y-1 hover:shadow-lg"
+                >
+                  <CategoryImage category={category} />
 
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+                  <div className="flex items-center justify-between px-4 py-4">
+                    <span className="text-sm font-bold text-neutral-900">
+                      مشاهده محصولات
+                    </span>
 
-                  <div className="absolute bottom-4 right-4 left-4">
-                    <h2 className="text-xl font-black text-white sm:text-2xl">
-                      {category.title}
-                    </h2>
-
-                    <p className="mt-1 text-xs text-white/80 sm:text-sm">
-                      {category.description}
-                    </p>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition group-hover:bg-[#e60a54] group-hover:text-white">
+                      ←
+                    </span>
                   </div>
-                </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 px-5 py-16 text-center">
+              <h2 className="text-lg font-bold text-neutral-800">
+                دسته‌بندی‌ای برای نمایش وجود ندارد
+              </h2>
 
-                {/* Bottom */}
-                <div className="flex items-center justify-between px-4 py-4">
-                  <span className="text-sm font-bold text-neutral-900">
-                    مشاهده محصولات
-                  </span>
-
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-700 transition group-hover:bg-[#e60a54] group-hover:text-white">
-                    ←
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+              <p className="mt-2 text-sm text-neutral-500">
+                لطفاً بعداً دوباره مراجعه کنید.
+              </p>
+            </div>
+          )}
         </div>
       </section>
 
@@ -142,14 +172,12 @@ export default function CategoriesPage() {
           <p className="mt-4 text-sm leading-8 text-neutral-600">
             در فروشگاه اینترنتی عمه لیلا می‌توانید محصولات مورد نظر خود را
             بر اساس دسته‌بندی پیدا کنید. مجموعه‌ای از پوشاک زنانه، مردانه و
-            بچگانه در کنار کیف، کفش، شال و روسری و اکسسوری در اختیار شما
-            قرار می‌گیرد.
+            بچگانه در کنار کیف، کفش، شال و روسری و اکسسوری در اختیار شما قرار می‌گیرد.
           </p>
 
           <p className="mt-4 text-sm leading-8 text-neutral-600">
             با انتخاب هر دسته‌بندی، به صفحه اختصاصی آن منتقل می‌شوید و
-            می‌توانید محصولات مرتبط را مشاهده و بر اساس نیاز خود انتخاب
-            کنید.
+            می‌توانید محصولات مرتبط را مشاهده و بر اساس نیاز خود انتخاب کنید.
           </p>
         </div>
       </section>

@@ -1,3 +1,4 @@
+
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Geist } from "next/font/google";
@@ -37,17 +38,46 @@ const ameLeilaFont = localFont({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://ammeleyla.vercel.app"),
+
   title: {
-    default: "عمه لیلا | فروشگاه اینترنتی لباس",
+    default: "خرید آنلاین لباس زنانه، مردانه و بچگانه | عمه لیلا",
     template: "%s | عمه لیلا",
   },
 
   description:
-    "فروشگاه اینترنتی عمه لیلا؛ خرید آنلاین لباس زنانه، مردانه، بچگانه، کفش، کیف، شال و روسری و اکسسوری.",
+    "در فروشگاه اینترنتی عمه لیلا، انواع لباس زنانه، مردانه و بچگانه، کیف، کفش، شال و روسری و اکسسوری را با تنوع بالا به‌صورت آنلاین خریداری کنید.",
+
+  applicationName: "عمه لیلا",
+
+  alternates: {
+    canonical: "/",
+  },
 
   robots: {
     index: true,
     follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+    },
+  },
+
+  openGraph: {
+    type: "website",
+    locale: "fa_IR",
+    url: "https://ammeleyla.vercel.app",
+    siteName: "عمه لیلا",
+    title: "خرید آنلاین لباس | فروشگاه عمه لیلا",
+    description:
+      "خرید آنلاین لباس زنانه، مردانه و بچگانه، کیف، کفش و اکسسوری از فروشگاه عمه لیلا.",
+  },
+
+  twitter: {
+    card: "summary_large_image",
+    title: "فروشگاه اینترنتی عمه لیلا",
+    description:
+      "خرید آنلاین لباس زنانه، مردانه و بچگانه از عمه لیلا.",
   },
 };
 
@@ -65,11 +95,10 @@ export default function RootLayout({
       <body className={ameLeilaFont.className}>
         <QueryProvider>
           <Header />
-
           {children}
-
           <Footer />
         </QueryProvider>
+
         <Analytics />
       </body>
     </html>

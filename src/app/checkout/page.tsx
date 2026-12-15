@@ -1,9 +1,10 @@
+
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, cartApi, type Cart } from "@/lib/api";
+import { api, cartApi, ordersApi, type Cart } from "@/lib/api";
 
 type AddressForm = {
   name: string;
@@ -13,6 +14,8 @@ type AddressForm = {
   address: string;
   postalCode: string;
 };
+
+type PaymentMethod = "COD" | "ONLINE";
 
 const initialAddress: AddressForm = {
   name: "",
@@ -32,11 +35,15 @@ export default function CheckoutPage() {
 
   const [cart, setCart] = useState<Cart | null>(null);
   const [form, setForm] = useState<AddressForm>(initialAddress);
+  const [paymentMethod, setPaymentMethod] =
+    useState<PaymentMethod>("COD");
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+
     async function loadCart() {
       try {
         const token = localStorage.getItem("accessToken");
@@ -49,29 +56,44 @@ export default function CheckoutPage() {
         api.defaults.headers.common.Authorization = `Bearer ${token}`;
 
         const response = await cartApi.get();
-        setCart(response.cart);
+
+        if (active) {
+          setCart(response.cart);
+        }
       } catch {
-        setError("دریافت سبد خرید امکان‌پذیر نیست. لطفاً دوباره تلاش کنید.");
+        if (active) {
+          setError(
+            "دریافت سبد خرید امکان‌پذیر نیست. لطفاً دوباره تلاش کنید.",
+          );
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
     loadCart();
 
     return () => {
-      delete api.defaults.headers.common.Authorization;
+      active = false;
     };
   }, [router]);
 
   const subtotal =
-    cart?.items.reduce((sum, item) => sum + item.price * item.quantity, 0) ?? 0;
+    cart?.items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0,
+    ) ?? 0;
 
   const shipping = 120_000;
   const total = subtotal + shipping;
 
   function updateField(field: keyof AddressForm, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -90,16 +112,32 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (submitting) return;
+
     setSubmitting(true);
 
     try {
       api.defaults.headers.common.Authorization = `Bearer ${token}`;
 
-      /*
-       * این endpoint باید در بک‌اند پیاده‌سازی شود.
-       * سرور باید محصولات، قیمت‌ها و موجودی را از MongoDB
-       * بررسی کند و سپس درخواست پرداخت زرین‌پال بسازد.
-       */
+      if (paymentMethod === "COD") {
+        const response = await ordersApi.create({
+          shippingAddress: form,
+          paymentMethod: "COD",
+        });
+
+        if (!response.success || !response.order?._id) {
+          throw new Error(
+            response.message || "ثبت سفارش انجام نشد.",
+          );
+        }
+
+        router.push(
+          `/checkout/result?orderId=${response.order._id}&status=success`,
+        );
+
+        return;
+      }
+
       const { data } = await api.post<{
         success: boolean;
         paymentUrl?: string;
@@ -109,13 +147,17 @@ export default function CheckoutPage() {
       });
 
       if (!data.success || !data.paymentUrl) {
-        throw new Error(data.message || "ساخت درخواست پرداخت موفق نبود.");
+        throw new Error(
+          data.message || "ساخت درخواست پرداخت موفق نبود.",
+        );
       }
 
       window.location.assign(data.paymentUrl);
     } catch (err: unknown) {
       const message =
-        typeof err === "object" && err !== null && "response" in err
+        typeof err === "object" &&
+        err !== null &&
+        "response" in err
           ? (
               err as {
                 response?: {
@@ -129,7 +171,7 @@ export default function CheckoutPage() {
         message ||
           (err instanceof Error
             ? err.message
-            : "خطا در اتصال به درگاه پرداخت."),
+            : "خطا در ثبت سفارش. لطفاً دوباره تلاش کنید."),
       );
     } finally {
       setSubmitting(false);
@@ -180,7 +222,9 @@ export default function CheckoutPage() {
 
         {!cart || cart.items.length === 0 ? (
           <section className="rounded-2xl border border-neutral-200 bg-white p-8 text-center">
-            <p className="font-bold text-neutral-800">سبد خرید شما خالی است.</p>
+            <p className="font-bold text-neutral-800">
+              سبد خرید شما خالی است.
+            </p>
 
             <Link
               href="/products"
@@ -253,7 +297,9 @@ export default function CheckoutPage() {
                   <Field
                     label="کد پستی"
                     value={form.postalCode}
-                    onChange={(value) => updateField("postalCode", value)}
+                    onChange={(value) =>
+                      updateField("postalCode", value)
+                    }
                     placeholder="۱۰ رقم کد پستی"
                     inputMode="numeric"
                     pattern="[0-9]{10}"
@@ -267,28 +313,34 @@ export default function CheckoutPage() {
                   روش پرداخت
                 </h2>
 
-                <div className="mt-5 flex items-start gap-3 rounded-xl border border-pink-200 bg-pink-50 p-4">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[#e60a54]">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#e60a54]" />
-                  </span>
+                <div className="mt-5 space-y-3">
+                  <PaymentOption
+                    selected={paymentMethod === "COD"}
+                    onClick={() => setPaymentMethod("COD")}
+                    title="ثبت سفارش آزمایشی"
+                    description="بدون پرداخت اینترنتی؛ سفارش در پنل مدیریت ذخیره می‌شود."
+                    badge="بدون پرداخت"
+                  />
 
-                  <div>
-                    <p className="text-sm font-bold text-neutral-900">
-                      پرداخت اینترنتی
-                    </p>
-                    <p className="mt-1 text-xs leading-6 text-neutral-600">
-                      انتقال به درگاه پرداخت پس از ثبت اطلاعات سفارش.
-                    </p>
-                  </div>
+                  <PaymentOption
+                    selected={paymentMethod === "ONLINE"}
+                    onClick={() => setPaymentMethod("ONLINE")}
+                    title="پرداخت اینترنتی"
+                    description="انتقال به درگاه زرین‌پال برای پرداخت سفارش."
+                  />
                 </div>
               </section>
 
               <button
                 type="submit"
                 disabled={submitting || cart.items.length === 0}
-                className="flex h-13 w-full items-center justify-center rounded-xl bg-[#e60a54] px-6 py-4 text-sm font-bold text-white transition hover:bg-[#d5094d] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex min-h-13 w-full items-center justify-center rounded-xl bg-[#e60a54] px-6 py-4 text-sm font-bold text-white transition hover:bg-[#d5094d] disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {submitting ? "در حال اتصال به درگاه..." : "ثبت سفارش و پرداخت"}
+                {submitting
+                  ? "در حال ثبت سفارش..."
+                  : paymentMethod === "COD"
+                    ? "ثبت سفارش آزمایشی"
+                    : "ثبت سفارش و پرداخت"}
               </button>
             </form>
 
@@ -327,13 +379,13 @@ export default function CheckoutPage() {
                 />
 
                 <SummaryRow
-                  label="هزینه ارسال"
+                  label="هزینه ارسال (نمایشی)"
                   value={`${formatPrice(shipping)} تومان`}
                 />
 
                 <div className="flex items-center justify-between border-t border-neutral-100 pt-4">
                   <span className="text-sm font-bold text-neutral-900">
-                    مبلغ قابل پرداخت
+                    مبلغ تقریبی
                   </span>
 
                   <span className="text-lg font-black text-[#e60a54]">
@@ -343,8 +395,8 @@ export default function CheckoutPage() {
               </div>
 
               <p className="mt-5 text-xs leading-6 text-neutral-500">
-                مبلغ نهایی باید در سمت سرور و بر اساس قیمت فعلی محصولات محاسبه و
-                پیش از انتقال به درگاه اعتبارسنجی شود.
+                مبلغ نهایی سفارش در سرور و بر اساس قیمت فعلی محصولات و
+                هزینه ارسال محاسبه می‌شود.
               </p>
             </aside>
           </div>
@@ -390,7 +442,67 @@ function Field({
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function PaymentOption({
+  selected,
+  onClick,
+  title,
+  description,
+  badge,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  title: string;
+  description: string;
+  badge?: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-start gap-3 rounded-xl border p-4 text-right transition ${
+        selected
+          ? "border-pink-300 bg-pink-50"
+          : "border-neutral-200 bg-white hover:border-neutral-300"
+      }`}
+    >
+      <span
+        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+          selected ? "border-[#e60a54]" : "border-neutral-300"
+        }`}
+      >
+        {selected && (
+          <span className="h-2.5 w-2.5 rounded-full bg-[#e60a54]" />
+        )}
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-bold text-neutral-900">
+            {title}
+          </span>
+
+          {badge && (
+            <span className="rounded-full bg-pink-100 px-2 py-1 text-[10px] font-bold text-[#e60a54]">
+              {badge}
+            </span>
+          )}
+        </span>
+
+        <span className="mt-1 block text-xs leading-6 text-neutral-600">
+          {description}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function SummaryRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
   return (
     <div className="flex items-center justify-between gap-3 text-sm">
       <span className="text-neutral-500">{label}</span>

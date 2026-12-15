@@ -2,6 +2,72 @@
 import HeroSlider from "@/components/home/HeroSlider";
 import Image from "next/image";
 import Link from "next/link";
+import type { Metadata } from "next";
+import { api } from "@/lib/api";
+
+export const revalidate = 60;
+
+export const metadata: Metadata = {
+  title: "خرید آنلاین لباس زنانه، مردانه و بچگانه",
+  description:
+    "خرید اینترنتی انواع لباس زنانه، مردانه و بچگانه، مانتو، شومیز، شلوار، کیف و کفش با تنوع بالا از فروشگاه عمه لیلا.",
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    title: "خرید آنلاین لباس | فروشگاه عمه لیلا",
+    description:
+      "جدیدترین مدل‌های لباس زنانه، مردانه و بچگانه را در فروشگاه عمه لیلا ببینید.",
+    url: "/",
+    type: "website",
+  },
+};
+
+type ProductImage = {
+  url?: string;
+  secure_url?: string;
+  alt?: string;
+};
+
+type ProductVariant = {
+  price?: number;
+  isActive?: boolean;
+  stock?: number;
+};
+
+type Product = {
+  _id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  price?: number;
+  oldPrice?: number;
+  discount?: number;
+  images?: (string | ProductImage)[];
+  variants?: ProductVariant[];
+  category?: string | {
+    _id?: string;
+    name?: string;
+    slug?: string;
+  };
+  isActive?: boolean;
+  isFeatured?: boolean;
+  createdAt?: string;
+};
+
+type ProductsResponse = {
+  success: boolean;
+  products?: Product[];
+  data?: {
+    products?: Product[];
+  };
+  pagination?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
 
 const categories = [
   {
@@ -26,40 +92,88 @@ const categories = [
   },
 ];
 
-const products = [
-  {
-    name: "مانتو کتان زنانه",
-    slug: "manto-katan-zananeh",
-    price: "۱,۲۸۰,۰۰۰",
-    image: "/images/products/im1.jpg",
-  },
-  {
-    name: "شومیز زنانه ساده",
-    slug: "shomiz-zananeh",
-    price: "۸۹۰,۰۰۰",
-    image: "/images/products/im2.jpg",
-  },
-  {
-    name: "شلوار پارچه‌ای زنانه",
-    slug: "shalvar-parchehei-zananeh",
-    price: "۷۵۰,۰۰۰",
-    image: "/images/products/im3.jpg",
-  },
-  {
-    name: "پیراهن زنانه",
-    slug: "pirahan-zananeh",
-    price: "۱,۱۵۰,۰۰۰",
-    image: "/images/products/im4.jpg",
-  },
-  {
-    name: "پیراهن زنانه",
-    slug: "pirahan-",
-    price: "۱,۱۵۰,۰۰۰",
-    image: "/images/products/im5.jpg",
-  },
-];
+async function getProducts(): Promise<Product[]> {
+  try {
+    const response = await api.get<ProductsResponse>("/products?limit=30");
 
-export default function HomePage() {
+    const result = response.data;
+
+    const products = Array.isArray(result.products)
+      ? result.products
+      : Array.isArray(result.data?.products)
+        ? result.data.products
+        : [];
+
+    return products.filter((product) => product.isActive !== false);
+  } catch (error) {
+    console.error("HOME PRODUCTS ERROR:", error);
+    return [];
+  }
+}
+
+function getProductImage(product: Product): string {
+  if (!product.images?.length) {
+    return "/images/products/placeholder.png";
+  }
+
+  const firstImage = product.images[0];
+
+  if (typeof firstImage === "string") {
+    return firstImage || "/images/products/placeholder.png";
+  }
+
+  return (
+    firstImage.url ||
+    firstImage.secure_url ||
+    "/images/products/placeholder.png"
+  );
+}
+
+function getProductPrice(product: Product): number | null {
+  if (typeof product.price === "number" && product.price > 0) {
+    return product.price;
+  }
+
+  const activeVariant = product.variants?.find(
+    (variant) => variant.isActive !== false && Number(variant.price) > 0
+  );
+
+  if (activeVariant?.price) {
+    return activeVariant.price;
+  }
+
+  return null;
+}
+
+function formatPrice(price: number | null): string {
+  if (price === null) {
+    return "قیمت ثبت نشده";
+  }
+
+  return new Intl.NumberFormat("fa-IR").format(price);
+}
+
+export default async function HomePage() {
+  const products = await getProducts();
+
+  const featuredProducts = products.filter(
+    (product) => product.isFeatured === true
+  );
+
+  const bestSellers =
+    featuredProducts.length > 0
+      ? featuredProducts.slice(0, 5)
+      : products.slice(0, 5);
+
+  const newProducts = [...products]
+    .sort((a, b) => {
+      const dateA = new Date(a.createdAt || 0).getTime();
+      const dateB = new Date(b.createdAt || 0).getTime();
+
+      return dateB - dateA;
+    })
+    .slice(0, 5);
+
   return (
     <main className="overflow-hidden bg-white text-[#292524]">
       {/* Hero */}
@@ -72,7 +186,7 @@ export default function HomePage() {
         <SectionTitle
           title="دنیای استایل عمه لیلا"
           description="استایل مورد علاقه‌ات رو از بین کالکشن‌های ما پیدا کن"
-          href="/categories/women"
+          href="/categories"
         />
 
         <div className="mt-10 grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
@@ -119,15 +233,19 @@ export default function HomePage() {
             href="/products"
           />
 
-          <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-5">
-            {products.map((product, index) => (
-              <ProductCard
-                key={product.slug}
-                product={product}
-                index={index}
-              />
-            ))}
-          </div>
+          {bestSellers.length > 0 ? (
+            <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-5">
+              {bestSellers.map((product, index) => (
+                <ProductCard
+                  key={product._id}
+                  product={product}
+                  index={index}
+                />
+              ))}
+            </div>
+          ) : (
+            <EmptyProducts />
+          )}
         </div>
       </section>
 
@@ -160,15 +278,19 @@ export default function HomePage() {
           href="/products"
         />
 
-        <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-5">
-          {products.map((product, index) => (
-            <ProductCard
-              key={`new-${product.slug}`}
-              product={product}
-              index={index}
-            />
-          ))}
-        </div>
+        {newProducts.length > 0 ? (
+          <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-5">
+            {newProducts.map((product, index) => (
+              <ProductCard
+                key={`new-${product._id}`}
+                product={product}
+                index={index}
+              />
+            ))}
+          </div>
+        ) : (
+          <EmptyProducts />
+        )}
       </section>
 
       {/* Brand Message */}
@@ -229,6 +351,27 @@ export default function HomePage() {
   );
 }
 
+function EmptyProducts() {
+  return (
+    <div className="mt-10 rounded-2xl border border-dashed border-[#E85D83]/30 bg-white px-4 py-12 text-center">
+      <p className="font-semibold text-[#292524]">
+        در حال حاضر محصولی برای نمایش وجود ندارد.
+      </p>
+
+      <p className="mt-2 text-sm text-neutral-500">
+        به‌زودی محصولات جدید به فروشگاه اضافه می‌شوند.
+      </p>
+
+      <Link
+        href="/products"
+        className="mt-5 inline-flex rounded-full bg-[#E85D83] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#292524]"
+      >
+        مشاهده فروشگاه
+      </Link>
+    </div>
+  );
+}
+
 function SectionTitle({
   title,
   description,
@@ -243,6 +386,7 @@ function SectionTitle({
       <div>
         <div className="mb-3 flex items-center gap-2">
           <span className="h-[2px] w-7 rounded-full bg-[#E85D83]" />
+
           <span className="text-[10px] font-bold tracking-widest text-[#E85D83]">
             AME LEILA COLLECTION
           </span>
@@ -272,14 +416,12 @@ function ProductCard({
   product,
   index,
 }: {
-  product: {
-    name: string;
-    slug: string;
-    price: string;
-    image: string;
-  };
+  product: Product;
   index: number;
 }) {
+  const imageUrl = getProductImage(product);
+  const price = getProductPrice(product);
+
   return (
     <Link
       href={`/products/${product.slug}`}
@@ -287,16 +429,23 @@ function ProductCard({
     >
       <div className="relative overflow-hidden bg-[#FFF8F3]">
         <Image
-          src={product.image}
+          src={imageUrl}
           alt={product.name}
           width={600}
           height={700}
+          unoptimized
           className="aspect-[4/5] w-full object-cover transition duration-700 group-hover:scale-110"
         />
 
         {index === 0 && (
           <span className="absolute right-3 top-3 rounded-full bg-[#E85D83] px-3 py-1.5 text-[10px] font-bold text-white shadow-lg">
             محبوب
+          </span>
+        )}
+
+        {product.discount && product.discount > 0 && (
+          <span className="absolute left-3 top-3 rounded-full bg-red-500 px-3 py-1.5 text-[10px] font-bold text-white shadow-lg">
+            {product.discount}٪ تخفیف
           </span>
         )}
 
@@ -312,11 +461,17 @@ function ProductCard({
 
         <div className="mt-5 flex items-center justify-between gap-2">
           <p className="text-xs font-black text-[#292524] sm:text-sm">
-            {product.price}
+            {formatPrice(price)}
           </p>
 
           <span className="text-[10px] text-[#E85D83]">تومان</span>
         </div>
+
+        {product.oldPrice && product.oldPrice > (price || 0) && (
+          <p className="mt-1 text-xs text-gray-400 line-through">
+            {formatPrice(product.oldPrice)}
+          </p>
+        )}
 
         <div className="mt-3 h-[2px] w-0 rounded-full bg-[#E85D83] transition-all duration-500 group-hover:w-full" />
       </div>

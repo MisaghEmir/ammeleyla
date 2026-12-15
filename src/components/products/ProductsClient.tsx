@@ -5,10 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { productsApi, categoriesApi } from "@/lib/api";
-import type {
-  Product as ApiProduct,
-  Category as ApiCategory,
-} from "@/lib/api";
+import type { Product as ApiProduct, Category as ApiCategory } from "@/lib/api";
 
 type CategorySlug =
   | "all"
@@ -72,8 +69,7 @@ function formatPrice(price: number) {
 function getCategorySlug(
   category: ApiProduct["category"] | string,
 ): CategorySlug {
-  const slug =
-    typeof category === "string" ? category : category?.slug;
+  const slug = typeof category === "string" ? category : category?.slug;
 
   const normalized = (slug || "").toLowerCase();
 
@@ -112,9 +108,7 @@ function getCategoryName(category: ApiProduct["category"]) {
     return category?.name || "بدون دسته‌بندی";
   }
 
-  const found = fallbackCategories.find(
-    (item) => item.slug === category,
-  );
+  const found = fallbackCategories.find((item) => item.slug === category);
 
   return found?.name || category || "بدون دسته‌بندی";
 }
@@ -144,10 +138,7 @@ function getProductStock(product: ApiProduct) {
 }
 
 function getProductOldPrice(product: ApiProduct, price: number) {
-  if (
-    typeof product.oldPrice === "number" &&
-    product.oldPrice > price
-  ) {
+  if (typeof product.oldPrice === "number" && product.oldPrice > price) {
     return product.oldPrice;
   }
 
@@ -212,9 +203,7 @@ function FilterSection({
         aria-expanded={isOpen}
         className="flex w-full items-center justify-between gap-3 text-right"
       >
-        <span className="text-sm font-bold text-neutral-800">
-          {title}
-        </span>
+        <span className="text-sm font-bold text-neutral-800">{title}</span>
 
         <svg
           className={`h-4 w-4 shrink-0 text-neutral-500 transition-transform ${
@@ -226,11 +215,7 @@ function FilterSection({
           strokeWidth="1.8"
           aria-hidden="true"
         >
-          <path
-            d="m6 9 6 6 6-6"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
 
@@ -267,19 +252,15 @@ export default function ProductsClient() {
     [productsQuery.data],
   );
 
-  const apiCategories: ApiCategory[] =
-    categoriesQuery.data?.categories ?? [];
+  const apiCategories: ApiCategory[] = categoriesQuery.data?.categories ?? [];
 
-  const loading =
-    productsQuery.isLoading || categoriesQuery.isLoading;
+  const loading = productsQuery.isLoading || categoriesQuery.isLoading;
 
-  const loadError =
-    productsQuery.isError || categoriesQuery.isError;
+  const loadError = productsQuery.isError || categoriesQuery.isError;
 
   // وضعیت فیلترها و جستجو
   const [category, setCategory] = useState<CategorySlug>("all");
-  const [selectedGender, setSelectedGender] =
-    useState<"all" | Gender>("all");
+  const [selectedGender, setSelectedGender] = useState<"all" | Gender>("all");
   const [selectedBrand, setSelectedBrand] = useState("all");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("newest");
@@ -299,9 +280,8 @@ export default function ProductsClient() {
       }))
       .filter(
         (item, index, items) =>
-          items.findIndex(
-            (candidate) => candidate.slug === item.slug,
-          ) === index,
+          items.findIndex((candidate) => candidate.slug === item.slug) ===
+          index,
       );
 
     return [
@@ -312,9 +292,7 @@ export default function ProductsClient() {
 
   const brands = useMemo(
     () =>
-      Array.from(
-        new Set(apiProducts.map((product) => product.brand)),
-      )
+      Array.from(new Set(apiProducts.map((product) => product.brand)))
         .filter(Boolean)
         .sort((a, b) => a.localeCompare(b, "fa")),
     [apiProducts],
@@ -329,12 +307,10 @@ export default function ProductsClient() {
         category === "all" || product.category === category;
 
       const matchesGender =
-        selectedGender === "all" ||
-        product.gender === selectedGender;
+        selectedGender === "all" || product.gender === selectedGender;
 
       const matchesBrand =
-        selectedBrand === "all" ||
-        product.brand === selectedBrand;
+        selectedBrand === "all" || product.brand === selectedBrand;
 
       const matchesSearch =
         !query ||
@@ -413,16 +389,11 @@ export default function ProductsClient() {
   }
 
   function toggleFilter(name: string) {
-    setOpenFilter((current) =>
-      current === name ? null : name,
-    );
+    setOpenFilter((current) => (current === name ? null : name));
   }
 
   async function retryLoading() {
-    await Promise.all([
-      productsQuery.refetch(),
-      categoriesQuery.refetch(),
-    ]);
+    await Promise.all([productsQuery.refetch(), categoriesQuery.refetch()]);
   }
 
   const filterPanel = (
@@ -435,26 +406,41 @@ export default function ProductsClient() {
           دسته‌بندی
         </label>
 
-        <select
-          id="product-category"
-          value={category}
-          onChange={(event) =>
-            setCategory(event.target.value as CategorySlug)
-          }
-          className="h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none focus:border-[#e60a54]"
-        >
-          {categories.map((item) => (
-            <option key={item.slug} value={item.slug}>
-              {item.name}
-            </option>
-          ))}
-        </select>
+        <div className="relative">
+          <select
+            id="product-category"
+            value={category}
+            onChange={(event) =>
+              setCategory(event.target.value as CategorySlug)
+            }
+            className="h-11 w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 pl-10 text-sm text-neutral-700 outline-none focus:border-[#e60a54]"
+          >
+            {categories.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+
+          <svg
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="m6 9 6 6 6-6"
+            />
+          </svg>
+        </div>
       </div>
 
       <section className="border-b border-neutral-200 py-4">
-        <h3 className="mb-4 text-sm font-bold text-neutral-800">
-          جنسیت
-        </h3>
+        <h3 className="mb-4 text-sm font-bold text-neutral-800">جنسیت</h3>
 
         <div className="space-y-3">
           {genders.map((item) => (
@@ -481,19 +467,36 @@ export default function ProductsClient() {
         isOpen={openFilter === "brand"}
         onToggle={() => toggleFilter("brand")}
       >
-        <select
-          value={selectedBrand}
-          onChange={(event) => setSelectedBrand(event.target.value)}
-          className="h-11 w-full rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none focus:border-[#e60a54]"
-        >
-          <option value="all">همه برندها</option>
+       <div className="relative">
+  <select
+    value={selectedBrand}
+    onChange={(event) => setSelectedBrand(event.target.value)}
+    className="h-11 w-full appearance-none rounded-lg border border-neutral-200 bg-white px-3 pl-10 text-sm text-neutral-700 outline-none focus:border-[#e60a54]"
+  >
+    <option value="all">همه برندها</option>
 
-          {brands.map((brand) => (
-            <option key={brand} value={brand}>
-              {brand}
-            </option>
-          ))}
-        </select>
+    {brands.map((brand) => (
+      <option key={brand} value={brand}>
+        {brand}
+      </option>
+    ))}
+  </select>
+
+  <svg
+    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+    xmlns="http://www.w3.org/2000/svg"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="m6 9 6 6 6-6"
+    />
+  </svg>
+</div>
       </FilterSection>
 
       <FilterSection
@@ -531,10 +534,7 @@ export default function ProductsClient() {
               onChange={(event) => {
                 const value = Math.max(
                   0,
-                  Math.min(
-                    MAX_PRICE,
-                    Number(event.target.value) || 0,
-                  ),
+                  Math.min(MAX_PRICE, Number(event.target.value) || 0),
                 );
 
                 setMaxPrice(Math.max(value, minPrice));
@@ -556,9 +556,7 @@ export default function ProductsClient() {
           step={50000}
           value={maxPrice}
           onChange={(event) =>
-            setMaxPrice(
-              Math.max(minPrice, Number(event.target.value)),
-            )
+            setMaxPrice(Math.max(minPrice, Number(event.target.value)))
           }
           aria-label="حداکثر قیمت"
           className="mt-3 w-full cursor-pointer accent-[#e60a54]"
@@ -591,9 +589,7 @@ export default function ProductsClient() {
             <input
               type="checkbox"
               checked={discounted}
-              onChange={(event) =>
-                setDiscounted(event.target.checked)
-              }
+              onChange={(event) => setDiscounted(event.target.checked)}
               className="h-4 w-4 accent-[#e60a54]"
             />
           </label>
@@ -625,15 +621,13 @@ export default function ProductsClient() {
               </h1>
 
               <p className="mt-3 max-w-2xl text-sm leading-7 text-neutral-600 sm:text-base">
-                محصولات را جستجو کن، جنسیت و برند دلخواهت را انتخاب
-                کن و نتیجه را همین‌جا ببین.
+                محصولات را جستجو کن، جنسیت و برند دلخواهت را انتخاب کن و نتیجه
+                را همین‌جا ببین.
               </p>
             </div>
 
             <div className="rounded-xl border border-neutral-200 bg-white px-5 py-3">
-              <p className="text-xs text-neutral-500">
-                نتایج مطابق انتخاب شما
-              </p>
+              <p className="text-xs text-neutral-500">نتایج مطابق انتخاب شما</p>
 
               <p className="mt-1 text-xl font-black text-neutral-900">
                 {(loading ? 0 : filteredProducts.length).toLocaleString(
@@ -673,24 +667,39 @@ export default function ProductsClient() {
                 />
 
                 <div className="flex gap-2">
-                  <select
-                    value={sort}
-                    onChange={(event) => setSort(event.target.value)}
-                    aria-label="مرتب‌سازی محصولات"
-                    className="h-12 min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none focus:border-[#e60a54] sm:w-44 sm:flex-none"
-                  >
-                    <option value="newest">جدیدترین</option>
-                    <option value="oldest">قدیمی‌ترین</option>
-                    <option value="price-asc">ارزان‌ترین</option>
-                    <option value="price-desc">گران‌ترین</option>
-                    <option value="discount">بیشترین تخفیف</option>
-                  </select>
+                <div className="relative min-w-0 flex-1 sm:w-44 sm:flex-none">
+  <select
+    dir="rtl"
+    value={sort}
+    onChange={(event) => setSort(event.target.value)}
+    aria-label="مرتب‌سازی محصولات"
+    className="h-12 w-full appearance-none rounded-lg border border-neutral-200 bg-white py-2 pr-3 pl-10 text-right text-sm text-neutral-700 outline-none focus:border-[#e60a54]"
+  >
+    <option value="newest">جدیدترین</option>
+    <option value="oldest">قدیمی‌ترین</option>
+    <option value="price-asc">ارزان‌ترین</option>
+    <option value="price-desc">گران‌ترین</option>
+    <option value="discount">بیشترین تخفیف</option>
+  </select>
+
+  <svg
+    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="m6 9 6 6 6-6"
+    />
+  </svg>
+</div>
 
                   <button
                     type="button"
-                    onClick={() =>
-                      setMobileFiltersOpen((value) => !value)
-                    }
+                    onClick={() => setMobileFiltersOpen((value) => !value)}
                     aria-expanded={mobileFiltersOpen}
                     className="flex h-12 items-center gap-2 rounded-lg border border-neutral-200 px-4 text-sm font-bold text-neutral-700 hover:border-[#e60a54] hover:text-[#e60a54] lg:hidden"
                   >
@@ -707,11 +716,7 @@ export default function ProductsClient() {
 
                   {category !== "all" && (
                     <span className="rounded-full bg-[#fff0f5] px-3 py-2 text-xs font-semibold text-[#c00849]">
-                      {
-                        categories.find(
-                          (item) => item.slug === category,
-                        )?.name
-                      }
+                      {categories.find((item) => item.slug === category)?.name}
                     </span>
                   )}
 
@@ -727,11 +732,9 @@ export default function ProductsClient() {
                     </span>
                   )}
 
-                  {(minPrice > MIN_PRICE ||
-                    maxPrice < MAX_PRICE) && (
+                  {(minPrice > MIN_PRICE || maxPrice < MAX_PRICE) && (
                     <span className="rounded-full bg-[#fff0f5] px-3 py-2 text-xs font-semibold text-[#c00849]">
-                      {formatPrice(minPrice)} تا{" "}
-                      {formatPrice(maxPrice)} تومان
+                      {formatPrice(minPrice)} تا {formatPrice(maxPrice)} تومان
                     </span>
                   )}
 
@@ -787,9 +790,7 @@ export default function ProductsClient() {
                   onClick={() => setMobileFiltersOpen(false)}
                   className="mt-5 w-full rounded-lg bg-[#e60a54] px-4 py-3 text-sm font-bold text-white hover:bg-[#c90849]"
                 >
-                  نمایش{" "}
-                  {filteredProducts.length.toLocaleString("fa-IR")}{" "}
-                  محصول
+                  نمایش {filteredProducts.length.toLocaleString("fa-IR")} محصول
                 </button>
               </div>
             )}
@@ -825,13 +826,11 @@ export default function ProductsClient() {
                   type="button"
                   onClick={() => void retryLoading()}
                   disabled={
-                    productsQuery.isFetching ||
-                    categoriesQuery.isFetching
+                    productsQuery.isFetching || categoriesQuery.isFetching
                   }
                   className="mt-5 rounded-lg bg-[#e60a54] px-5 py-3 text-sm font-bold text-white hover:bg-[#c90849] disabled:opacity-60"
                 >
-                  {productsQuery.isFetching ||
-                  categoriesQuery.isFetching
+                  {productsQuery.isFetching || categoriesQuery.isFetching
                     ? "در حال دریافت..."
                     : "تلاش مجدد"}
                 </button>
@@ -874,8 +873,8 @@ export default function ProductsClient() {
 
                             {product.discount > 0 && (
                               <span className="absolute right-3 top-3 rounded-full bg-[#e60a54] px-3 py-2 text-xs font-bold text-white">
-                                {product.discount.toLocaleString("fa-IR")}
-                                ٪ تخفیف
+                                {product.discount.toLocaleString("fa-IR")}٪
+                                تخفیف
                               </span>
                             )}
 
