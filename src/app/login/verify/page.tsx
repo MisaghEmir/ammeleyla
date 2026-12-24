@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -10,8 +11,10 @@ import {
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useUserStore, type User } from "@/store/userStore";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 type VerifyResponse = {
   success?: boolean;
@@ -19,7 +22,7 @@ type VerifyResponse = {
   token?: string | null;
   accessToken?: string | null;
   verificationToken?: string | null;
-  user?: Record<string, unknown> | null;
+  user?: User | null;
   message?: string;
 };
 
@@ -31,6 +34,8 @@ function getRedirectPath(): "/cart" | "/profile" {
 
 export default function VerifyPage() {
   const router = useRouter();
+
+  const setAuth = useUserStore((state) => state.setAuth);
 
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState(["", "", "", "", "", ""]);
@@ -74,7 +79,6 @@ export default function VerifyPage() {
       return;
     }
 
-    // پشتیبانی از وارد کردن چند رقم به‌صورت هم‌زمان
     const availableDigits = digits.slice(0, 6 - index);
 
     availableDigits.split("").forEach((digit, offset) => {
@@ -89,7 +93,7 @@ export default function VerifyPage() {
 
   const handleKeyDown = (
     event: KeyboardEvent<HTMLInputElement>,
-    index: number,
+    index: number
   ) => {
     if (event.key === "Backspace" && !code[index] && index > 0) {
       inputsRef.current[index - 1]?.focus();
@@ -121,7 +125,6 @@ export default function VerifyPage() {
     });
 
     setCode(newCode);
-
     inputsRef.current[Math.min(pasted.length, 5)]?.focus();
   };
 
@@ -164,48 +167,59 @@ export default function VerifyPage() {
         throw new Error(data.message || "کد واردشده صحیح نیست.");
       }
 
-      // کاربر قبلاً حساب داشته است
+      // کاربر قبلاً ثبت‌نام کرده است
       if (data.isNewUser === false) {
         const token = data.token ?? data.accessToken;
 
         if (!token) {
-          throw new Error(
-            "ورود تأیید شد، اما توکن در پاسخ سرور وجود ندارد. پاسخ کنترلر ورود را بررسی کنید.",
-          );
+          throw new Error("توکن ورود در پاسخ سرور وجود ندارد.");
         }
 
-        // ذخیره توکن برای استفاده در صفحه پروفایل و درخواست‌های بعدی
-        localStorage.setItem("accessToken", token);
-
-        if (data.user) {
-          localStorage.setItem("user", JSON.stringify(data.user));
+        if (!data.user) {
+          throw new Error("اطلاعات کاربر از سرور دریافت نشد.");
         }
 
-        // اطلاع به Header که کاربر وارد شده است
-        window.dispatchEvent(new Event("auth-changed"));
+        // ذخیره کاربر و توکن در Zustand و localStorage
+        setAuth(token, data.user);
+
+        const redirectTo = getRedirectPath();
 
         sessionStorage.removeItem("login_phone");
         sessionStorage.removeItem("verified_phone");
         sessionStorage.removeItem("verification_token");
-
-        const redirectTo = getRedirectPath();
+        sessionStorage.removeItem("registration_token");
         sessionStorage.removeItem("login_redirect");
 
         router.replace(redirectTo);
         return;
       }
 
-      // کاربر جدید: ادامه فرایند ثبت‌نام
-      sessionStorage.setItem("verified_phone", phone);
+      // کاربر جدید است و باید ثبت‌نام کند
+      if (data.isNewUser === true) {
+        if (!data.verificationToken) {
+          throw new Error(
+            "توکن ثبت‌نام از سرور دریافت نشد. لطفاً دوباره تلاش کنید."
+          );
+        }
 
-      if (data.verificationToken) {
-        sessionStorage.setItem("verification_token", data.verificationToken);
+        sessionStorage.setItem("verified_phone", phone);
+        sessionStorage.setItem(
+          "registration_token",
+          data.verificationToken
+        );
+
+        sessionStorage.removeItem("verification_token");
+
+        router.replace("/register");
+        return;
       }
 
-      router.push("/login/register");
+      throw new Error("پاسخ سرور معتبر نیست.");
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : "تأیید کد با خطا مواجه شد.",
+        err instanceof Error
+          ? err.message
+          : "تأیید کد با خطا مواجه شد."
       );
     } finally {
       setLoading(false);
@@ -238,11 +252,20 @@ export default function VerifyPage() {
 
       setCode(["", "", "", "", "", ""]);
       setTimer(60);
-      setMessage("کد جدید ساخته شد. ترمینال سرور را بررسی کنید.");
+
+      sessionStorage.removeItem("registration_token");
+      sessionStorage.removeItem("verification_token");
+      sessionStorage.removeItem("verified_phone");
+
+      setMessage("کد تأیید جدید به شماره موبایل شما ارسال شد.");
 
       inputsRef.current[0]?.focus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ارسال مجدد کد انجام نشد.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "ارسال مجدد کد انجام نشد."
+      );
     } finally {
       setResending(false);
     }
@@ -250,11 +273,19 @@ export default function VerifyPage() {
 
   const changePhone = () => {
     sessionStorage.removeItem("login_phone");
+    sessionStorage.removeItem("verified_phone");
+    sessionStorage.removeItem("verification_token");
+    sessionStorage.removeItem("registration_token");
     sessionStorage.removeItem("login_redirect");
+
     router.replace("/login");
   };
+
   return (
-    <main className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-neutral-50 px-4 py-12">
+    <main
+      dir="rtl"
+      className="flex min-h-[calc(100vh-80px)] items-center justify-center bg-neutral-50 px-4 py-12"
+    >
       <div className="w-full max-w-md">
         <div className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="text-center">
@@ -267,7 +298,7 @@ export default function VerifyPage() {
             </h1>
 
             <p className="mt-3 text-sm leading-7 text-neutral-500">
-              کد تأیید برای شماره زیر ساخته شده است.
+              کد تأیید برای شماره زیر ارسال شده است.
             </p>
 
             <div
@@ -310,7 +341,9 @@ export default function VerifyPage() {
                   maxLength={6}
                   value={digit}
                   disabled={loading}
-                  onChange={(event) => handleChange(event.target.value, index)}
+                  onChange={(event) =>
+                    handleChange(event.target.value, index)
+                  }
                   onKeyDown={(event) => handleKeyDown(event, index)}
                   onPaste={handlePaste}
                   aria-label={`رقم ${index + 1} کد تأیید`}
@@ -332,7 +365,9 @@ export default function VerifyPage() {
             {timer > 0 ? (
               <p className="text-sm text-neutral-500">
                 ارسال مجدد کد تا{" "}
-                <span className="font-bold text-neutral-900">{timer}</span>{" "}
+                <span className="font-bold text-neutral-900">
+                  {timer}
+                </span>{" "}
                 ثانیه
               </p>
             ) : (

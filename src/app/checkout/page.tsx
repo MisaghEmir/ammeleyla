@@ -4,7 +4,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, cartApi, ordersApi, type Cart } from "@/lib/api";
+import {
+  api,
+  cartApi,
+  ordersApi,
+  addressesApi,
+  type Cart,
+  type Address,
+} from "@/lib/api";
+import { useUserStore } from "@/store/userStore";
 
 type AddressForm = {
   name: string;
@@ -33,57 +41,106 @@ function formatPrice(price: number) {
 export default function CheckoutPage() {
   const router = useRouter();
 
+  const user = useUserStore((state) => state.user);
+  const token = useUserStore((state) => state.token);
+  const authLoading = useUserStore((state) => state.isLoading);
+  const initializeAuth = useUserStore(
+    (state) => state.initializeAuth
+  );
+
   const [cart, setCart] = useState<Cart | null>(null);
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState("new");
+
   const [form, setForm] = useState<AddressForm>(initialAddress);
   const [paymentMethod, setPaymentMethod] =
     useState<PaymentMethod>("COD");
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    initializeAuth();
+  }, [initializeAuth]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    setForm((current) => ({
+      ...current,
+      name: current.name || user.name || "",
+      phone: current.phone || user.phone || "",
+    }));
+  }, [user]);
+
+  useEffect(() => {
+    if (authLoading) return;
+
     let active = true;
 
-    async function loadCart() {
+    async function loadCheckoutData() {
+      if (!token) {
+        router.replace("/login?redirect=/checkout");
+        setLoading(false);
+        return;
+      }
+
       try {
-        const token = localStorage.getItem("accessToken");
-
-        if (!token) {
-          router.replace("/login?redirect=/checkout");
-          return;
-        }
-
         api.defaults.headers.common.Authorization = `Bearer ${token}`;
 
-        const response = await cartApi.get();
+        const [cartResponse, addressResponse] = await Promise.all([
+          cartApi.get(),
+          addressesApi.getAll(),
+        ]);
 
-        if (active) {
-          setCart(response.cart);
+        if (!active) return;
+
+        setCart(cartResponse.cart);
+
+        const savedAddresses: Address[] =
+          addressResponse.addresses ?? [];
+
+        setAddresses(savedAddresses);
+
+        if (savedAddresses.length > 0) {
+          const defaultAddress =
+            savedAddresses.find((address) => address.isDefault) ||
+            savedAddresses[0];
+
+          setSelectedAddressId(defaultAddress._id);
+
+          setForm({
+            name: defaultAddress.recipientName,
+            phone: defaultAddress.phone,
+            province: defaultAddress.province,
+            city: defaultAddress.city,
+            address: defaultAddress.address,
+            postalCode: defaultAddress.postalCode,
+          });
         }
       } catch {
         if (active) {
           setError(
-            "دریافت سبد خرید امکان‌پذیر نیست. لطفاً دوباره تلاش کنید.",
+            "دریافت اطلاعات سبد خرید یا آدرس‌ها امکان‌پذیر نیست."
           );
         }
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (active) setLoading(false);
       }
     }
 
-    loadCart();
+    loadCheckoutData();
 
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [authLoading, token, router]);
 
   const subtotal =
     cart?.items.reduce(
       (sum, item) => sum + item.price * item.quantity,
-      0,
+      0
     ) ?? 0;
 
   const shipping = 120_000;
@@ -96,13 +153,43 @@ export default function CheckoutPage() {
     }));
   }
 
+  function handleAddressSelection(value: string) {
+    setSelectedAddressId(value);
+    setError("");
+
+    if (value === "new") {
+      setForm({
+        ...initialAddress,
+        name: user?.name || "",
+        phone: user?.phone || "",
+      });
+      return;
+    }
+
+    const selected = addresses.find(
+      (address) => address._id === value
+    );
+
+    if (!selected) return;
+
+    setForm({
+      name: selected.recipientName,
+      phone: selected.phone,
+      province: selected.province,
+      city: selected.city,
+      address: selected.address,
+      postalCode: selected.postalCode,
+    });
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
 
-    const token = localStorage.getItem("accessToken");
+    const accessToken =
+      token || localStorage.getItem("accessToken");
 
-    if (!token) {
+    if (!accessToken) {
       router.push("/login?redirect=/checkout");
       return;
     }
@@ -117,7 +204,8 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
-      api.defaults.headers.common.Authorization = `Bearer ${token}`;
+      api.defaults.headers.common.Authorization =
+        `Bearer ${accessToken}`;
 
       if (paymentMethod === "COD") {
         const response = await ordersApi.create({
@@ -127,12 +215,12 @@ export default function CheckoutPage() {
 
         if (!response.success || !response.order?._id) {
           throw new Error(
-            response.message || "ثبت سفارش انجام نشد.",
+            response.message || "ثبت سفارش انجام نشد."
           );
         }
 
         router.push(
-          `/checkout/result?orderId=${response.order._id}&status=success`,
+          `/checkout/result?orderId=${response.order._id}&status=success`
         );
 
         return;
@@ -148,7 +236,7 @@ export default function CheckoutPage() {
 
       if (!data.success || !data.paymentUrl) {
         throw new Error(
-          data.message || "ساخت درخواست پرداخت موفق نبود.",
+          data.message || "ساخت درخواست پرداخت موفق نبود."
         );
       }
 
@@ -171,21 +259,21 @@ export default function CheckoutPage() {
         message ||
           (err instanceof Error
             ? err.message
-            : "خطا در ثبت سفارش. لطفاً دوباره تلاش کنید."),
+            : "خطا در ثبت سفارش. لطفاً دوباره تلاش کنید.")
       );
     } finally {
       setSubmitting(false);
     }
   }
 
-  if (loading) {
+  if (loading || authLoading) {
     return (
       <main
         dir="rtl"
         className="flex min-h-[60vh] items-center justify-center bg-neutral-50"
       >
         <p className="text-sm text-neutral-500">
-          در حال دریافت اطلاعات سبد خرید...
+          در حال دریافت اطلاعات...
         </p>
       </main>
     );
@@ -207,7 +295,7 @@ export default function CheckoutPage() {
           </h1>
 
           <p className="mt-2 text-sm text-neutral-500">
-            اطلاعات تحویل سفارش را وارد کنید.
+            آدرس تحویل و روش پرداخت را مشخص کنید.
           </p>
         </header>
 
@@ -237,75 +325,155 @@ export default function CheckoutPage() {
           <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
             <form onSubmit={handleSubmit} className="space-y-6">
               <section className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-7">
-                <h2 className="text-lg font-black text-neutral-900">
-                  اطلاعات گیرنده
-                </h2>
-
-                <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <Field
-                    label="نام و نام خانوادگی"
-                    value={form.name}
-                    onChange={(value) => updateField("name", value)}
-                    placeholder="نام گیرنده"
-                    required
-                  />
-
-                  <Field
-                    label="شماره موبایل"
-                    value={form.phone}
-                    onChange={(value) => updateField("phone", value)}
-                    placeholder="09123456789"
-                    inputMode="tel"
-                    pattern="09[0-9]{9}"
-                    required
-                  />
-
-                  <Field
-                    label="استان"
-                    value={form.province}
-                    onChange={(value) => updateField("province", value)}
-                    placeholder="استان محل تحویل"
-                    required
-                  />
-
-                  <Field
-                    label="شهر"
-                    value={form.city}
-                    onChange={(value) => updateField("city", value)}
-                    placeholder="شهر محل تحویل"
-                    required
-                  />
-
-                  <div className="sm:col-span-2">
-                    <label className="mb-2 block text-sm font-bold text-neutral-700">
-                      آدرس کامل
-                    </label>
-
-                    <textarea
-                      value={form.address}
-                      onChange={(event) =>
-                        updateField("address", event.target.value)
-                      }
-                      placeholder="خیابان، کوچه، پلاک، واحد و سایر جزئیات"
-                      required
-                      minLength={10}
-                      rows={4}
-                      className="w-full resize-y rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-neutral-400 focus:border-[#e60a54] focus:ring-2 focus:ring-pink-100"
-                    />
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-black text-neutral-900">
+                      آدرس تحویل سفارش
+                    </h2>
+                    <p className="mt-1 text-xs text-neutral-500">
+                      یکی از آدرس‌های ذخیره‌شده را انتخاب کنید.
+                    </p>
                   </div>
 
-                  <Field
-                    label="کد پستی"
-                    value={form.postalCode}
-                    onChange={(value) =>
-                      updateField("postalCode", value)
-                    }
-                    placeholder="۱۰ رقم کد پستی"
-                    inputMode="numeric"
-                    pattern="[0-9]{10}"
-                    required
-                  />
+                  <Link
+                    href="/profile/addresses"
+                    className="text-xs font-bold text-[#e60a54] hover:underline"
+                  >
+                    مدیریت آدرس‌ها
+                  </Link>
                 </div>
+
+                <div className="mt-6">
+                  <label
+                    htmlFor="saved-address"
+                    className="mb-2 block text-sm font-bold text-neutral-700"
+                  >
+                    انتخاب آدرس
+                  </label>
+
+                  <select
+                    id="saved-address"
+                    value={selectedAddressId}
+                    onChange={(event) =>
+                      handleAddressSelection(event.target.value)
+                    }
+                    className="h-12 w-full rounded-xl border border-neutral-200 bg-white px-4 text-sm outline-none transition focus:border-[#e60a54] focus:ring-2 focus:ring-pink-100"
+                  >
+                    {addresses.length === 0 && (
+                      <option value="new">
+                        هنوز آدرسی ثبت نکرده‌اید
+                      </option>
+                    )}
+
+                    {addresses.map((address) => (
+                      <option key={address._id} value={address._id}>
+                        {address.title} - {address.province}، {address.city}
+                        {address.isDefault ? " (پیش‌فرض)" : ""}
+                      </option>
+                    ))}
+
+                    <option value="new">+ ثبت آدرس جدید</option>
+                  </select>
+                </div>
+
+                {selectedAddressId !== "new" && (
+                  <div className="mt-4 rounded-xl border border-pink-100 bg-pink-50 p-4">
+                    <p className="text-sm font-bold text-neutral-800">
+                      {form.name}
+                    </p>
+
+                    <p className="mt-2 text-xs leading-7 text-neutral-600">
+                      {form.province}، {form.city}
+                      <br />
+                      {form.address}
+                      <br />
+                      کد پستی: {form.postalCode}
+                      <br />
+                      موبایل: {form.phone}
+                    </p>
+                  </div>
+                )}
+
+                {selectedAddressId === "new" && (
+                  <div className="mt-6 border-t border-neutral-100 pt-6">
+                    <div className="mb-5">
+                      <h3 className="font-bold text-neutral-900">
+                        اطلاعات آدرس جدید
+                      </h3>
+                      <p className="mt-1 text-xs text-neutral-500">
+                        اطلاعات آدرس را برای تحویل سفارش وارد کنید.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-5 sm:grid-cols-2">
+                      <Field
+                        label="نام و نام خانوادگی گیرنده"
+                        value={form.name}
+                        onChange={(value) => updateField("name", value)}
+                        placeholder="نام گیرنده"
+                        required
+                      />
+
+                      <Field
+                        label="شماره موبایل"
+                        value={form.phone}
+                        onChange={(value) => updateField("phone", value)}
+                        placeholder="09123456789"
+                        inputMode="tel"
+                        pattern="09[0-9]{9}"
+                        required
+                      />
+
+                      <Field
+                        label="استان"
+                        value={form.province}
+                        onChange={(value) =>
+                          updateField("province", value)
+                        }
+                        placeholder="استان محل تحویل"
+                        required
+                      />
+
+                      <Field
+                        label="شهر"
+                        value={form.city}
+                        onChange={(value) => updateField("city", value)}
+                        placeholder="شهر محل تحویل"
+                        required
+                      />
+
+                      <div className="sm:col-span-2">
+                        <label className="mb-2 block text-sm font-bold text-neutral-700">
+                          آدرس کامل
+                        </label>
+
+                        <textarea
+                          value={form.address}
+                          onChange={(event) =>
+                            updateField("address", event.target.value)
+                          }
+                          placeholder="خیابان، کوچه، پلاک، واحد و سایر جزئیات"
+                          required
+                          minLength={10}
+                          rows={4}
+                          className="w-full resize-y rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm outline-none transition placeholder:text-neutral-400 focus:border-[#e60a54] focus:ring-2 focus:ring-pink-100"
+                        />
+                      </div>
+
+                      <Field
+                        label="کد پستی"
+                        value={form.postalCode}
+                        onChange={(value) =>
+                          updateField("postalCode", value)
+                        }
+                        placeholder="۱۰ رقم کد پستی"
+                        inputMode="numeric"
+                        pattern="[0-9]{10}"
+                        required
+                      />
+                    </div>
+                  </div>
+                )}
               </section>
 
               <section className="rounded-2xl border border-neutral-200 bg-white p-5 sm:p-7">

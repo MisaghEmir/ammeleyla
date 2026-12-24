@@ -1,4 +1,3 @@
-
 "use client";
 
 import Image from "next/image";
@@ -15,28 +14,16 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const slides = [
   {
-    image: "/images/hero/hero-1.png",
-    smallText: "کالکشن جدید",
-    title: "خرید آنلاین لباس",
-    highlight: "زنانه، مردانه و بچگانه",
-    description: "جدیدترین مدل‌های پوشاک و استایل را در عمه لیلا پیدا کن.",
-    button: "مشاهده محصولات",
+    image: "/images/hero/h1.png",
+    title: "کالکشن جدید عمه لیلا",
   },
   {
-    image: "/images/hero/hero-2.webp",
-    smallText: "استایل زنانه",
-    title: "زیبایی را",
-    highlight: "متفاوت تجربه کن",
-    description: "جدیدترین مدل‌های زنانه عمه لیلا",
-    button: "مشاهده محصولات",
+    image: "/images/hero/h2.png",
+    title: "استایل زنانه عمه لیلا",
   },
   {
-    image: "/images/hero/hero-3.webp",
-    smallText: "تخفیف ویژه",
-    title: "انتخابی برای",
-    highlight: "استایل تو",
-    description: "محصولات منتخب با قیمت ویژه",
-    button: "مشاهده تخفیف‌ها",
+    image: "/images/hero/h3.png",
+    title: "تخفیف ویژه عمه لیلا",
   },
 ];
 
@@ -60,13 +47,9 @@ export default function HeroSlider() {
     };
   }, [api, onSelect]);
 
-  const goToSlide = (index: number) => {
-    api?.scrollTo(index);
-  };
-
   return (
     <section
-      className="w-full bg-white"
+      className="w-full overflow-hidden bg-white"
       aria-label="معرفی فروشگاه عمه لیلا"
     >
       <Carousel
@@ -79,83 +62,55 @@ export default function HeroSlider() {
       >
         <CarouselContent className="ml-0">
           {slides.map((slide, index) => (
-            <CarouselItem key={slide.title} className="pl-0">
-              <div className="relative h-[330px] w-full overflow-hidden sm:h-[500px] lg:h-[390px]">
+            <CarouselItem
+              key={slide.title}
+              className="basis-full pl-0"
+            >
+              <div className="relative h-[220px] w-full overflow-hidden bg-[#f7f1eb] sm:h-[300px] lg:h-[560px]">
                 <Image
                   src={slide.image}
-                  alt={`کالکشن پوشاک عمه لیلا - ${slide.smallText}`}
+                  alt={slide.title}
                   fill
                   priority={index === 0}
                   sizes="100vw"
-                  className="object-cover"
+                  quality={90}
+                  className="object-cover object-center"
                 />
-
-                <div className="absolute inset-0 bg-gradient-to-l from-black/65 via-black/25 to-transparent" />
-
-                <div className="absolute inset-0 z-10">
-                  <div className="mx-auto flex h-full max-w-7xl items-center px-6 sm:px-10 lg:px-16">
-                    <div className="mr-auto max-w-[460px] text-right text-white">
-                      <span className="text-xs font-bold text-pink-300 sm:text-sm">
-                        {slide.smallText}
-                      </span>
-
-                      {index === 0 ? (
-                        <h1 className="mt-4 text-2xl font-black leading-relaxed sm:text-4xl lg:text-5xl">
-                          {slide.title}
-                          <span className="block text-pink-300">
-                            {slide.highlight}
-                          </span>
-                        </h1>
-                      ) : (
-                        <h2 className="mt-4 text-2xl font-black leading-relaxed sm:text-4xl lg:text-5xl">
-                          {slide.title}
-                          <span className="block text-pink-300">
-                            {slide.highlight}
-                          </span>
-                        </h2>
-                      )}
-
-                      <p className="mt-4 text-sm leading-7 text-white/90 sm:text-base">
-                        {slide.description}
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </div>
             </CarouselItem>
           ))}
         </CarouselContent>
 
         {/* Navigation */}
-        <div className="absolute bottom-5 right-5 z-30 flex items-center gap-2 sm:bottom-7 sm:right-8">
+        <div className="absolute bottom-4 right-4 z-30 flex items-center gap-2 sm:bottom-6 sm:right-8">
           <button
             type="button"
             onClick={() => api?.scrollPrev()}
             aria-label="اسلاید قبلی"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-[#e60a54]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-[#e60a54] sm:h-10 sm:w-10"
           >
-            <ChevronRight size={20} strokeWidth={2} />
+            <ChevronRight size={19} />
           </button>
 
           <button
             type="button"
             onClick={() => api?.scrollNext()}
             aria-label="اسلاید بعدی"
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-[#e60a54]"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/40 bg-black/35 text-white backdrop-blur-sm transition-colors duration-200 hover:bg-[#e60a54] sm:h-10 sm:w-10"
           >
-            <ChevronLeft size={20} strokeWidth={2} />
+            <ChevronLeft size={19} />
           </button>
         </div>
 
         {/* Pagination */}
-        <div className="absolute bottom-7 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
+        <div className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2">
           {slides.map((slide, index) => (
             <button
               key={slide.title}
               type="button"
               aria-label={`رفتن به اسلاید ${index + 1}`}
               aria-current={current === index ? "true" : undefined}
-              onClick={() => goToSlide(index)}
+              onClick={() => api?.scrollTo(index)}
               className="flex h-6 w-6 items-center justify-center"
             >
               <span
@@ -163,8 +118,8 @@ export default function HeroSlider() {
                   block rounded-full transition-all duration-300
                   ${
                     current === index
-                      ? "h-2.5 w-8 bg-white shadow-md"
-                      : "h-2.5 w-2.5 bg-white/60 hover:bg-white"
+                      ? "h-2.5 w-8 bg-[#e60a54] shadow-md"
+                      : "h-2.5 w-2.5 bg-white/70 hover:bg-[#e60a54]"
                   }
                 `}
               />

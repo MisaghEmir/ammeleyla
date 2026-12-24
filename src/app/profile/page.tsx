@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   UserRound,
@@ -15,6 +16,10 @@ import {
   ArrowLeft,
   LoaderCircle,
   AlertCircle,
+  Pencil,
+  Save,
+  X,
+  CheckCircle2,
 } from "lucide-react";
 
 type ProfileUser = {
@@ -38,6 +43,15 @@ export default function ProfilePage() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
+  const [isEditing, setIsEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [success, setSuccess] = useState("");
+
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+  });
+
   const fetchProfile = useCallback(
     async (isRefresh = false) => {
       if (isRefresh) {
@@ -47,6 +61,7 @@ export default function ProfilePage() {
       }
 
       setError("");
+      setSuccess("");
 
       try {
         const token = localStorage.getItem("accessToken");
@@ -78,7 +93,7 @@ export default function ProfilePage() {
           throw new Error(
             data?.message ||
               (response.status === 404
-                ? "مسیر دریافت پروفایل در سرور پیدا نشد. مسیر GET /api/auth/me را بررسی کنید."
+                ? "مسیر دریافت پروفایل در سرور پیدا نشد."
                 : "دریافت اطلاعات پروفایل ناموفق بود."),
           );
         }
@@ -95,12 +110,17 @@ export default function ProfilePage() {
         }
 
         setUser(profile);
+        setForm({
+          name: profile.name || profile.fullName || "",
+          email: profile.email || "",
+        });
+
         localStorage.setItem("user", JSON.stringify(profile));
       } catch (err) {
         setError(
           err instanceof Error
             ? err.message
-            : "ارتباط با سرور برقرار نشد. اتصال سرور را بررسی کنید.",
+            : "ارتباط با سرور برقرار نشد.",
         );
       } finally {
         setLoading(false);
@@ -113,6 +133,111 @@ export default function ProfilePage() {
   useEffect(() => {
     void fetchProfile();
   }, [fetchProfile]);
+
+  const startEditing = () => {
+    setForm({
+      name: user?.name || user?.fullName || "",
+      email: user?.email || "",
+    });
+    setError("");
+    setSuccess("");
+    setIsEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setForm({
+      name: user?.name || user?.fullName || "",
+      email: user?.email || "",
+    });
+    setError("");
+    setIsEditing(false);
+  };
+
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    setError("");
+    setSuccess("");
+
+    const name = form.name.trim();
+    const email = form.email.trim().toLowerCase();
+
+    if (name.length < 2 || name.length > 100) {
+      setError("نام باید بین ۲ تا ۱۰۰ کاراکتر باشد.");
+      return;
+    }
+
+    if (
+      email &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
+      setError("لطفاً یک آدرس ایمیل معتبر وارد کنید.");
+      return;
+    }
+
+    const token = localStorage.getItem("accessToken");
+
+    if (!token) {
+      router.replace("/login?redirect=%2Fprofile");
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const response = await fetch(`${API_URL}/auth/me`, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({ name, email }),
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("user");
+        router.replace("/login?redirect=%2Fprofile");
+        return;
+      }
+
+      const data = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        throw new Error(
+          data?.message || "ذخیره اطلاعات حساب ناموفق بود.",
+        );
+      }
+
+      const updatedUser: ProfileUser =
+        data?.user ?? data?.data?.user ?? data?.data ?? {
+          ...user,
+          name,
+          email,
+        };
+
+      setUser(updatedUser);
+
+      setForm({
+        name: updatedUser.name || updatedUser.fullName || name,
+        email: updatedUser.email || "",
+      });
+
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+
+      setIsEditing(false);
+      setSuccess(data?.message || "اطلاعات حساب با موفقیت ذخیره شد.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "خطا در ارتباط با سرور.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const logout = () => {
     localStorage.removeItem("accessToken");
@@ -128,12 +253,17 @@ export default function ProfilePage() {
   const initial = displayName.charAt(0);
 
   const menuItems = [
-    { label: "اطلاعات حساب", icon: UserRound, active: true, href: "/profile" },
+    {
+      label: "اطلاعات حساب",
+      icon: UserRound,
+      active: true,
+      href: "/profile",
+    },
     {
       label: "سفارش‌های من",
       icon: ShoppingBag,
       active: false,
-      href: "/cart",
+      href: "/profile/orders",
     },
     {
       label: "آدرس‌های من",
@@ -141,7 +271,12 @@ export default function ProfilePage() {
       active: false,
       href: "/profile/addresses",
     },
-    { label: "علاقه‌مندی‌ها", icon: Heart, active: false, href: "/account/wishlist" },
+    {
+      label: "علاقه‌مندی‌ها",
+      icon: Heart,
+      active: false,
+      href: "/favorites",
+    },
   ];
 
   if (loading) {
@@ -171,7 +306,9 @@ export default function ProfilePage() {
           <h1 className="mb-3 text-xl font-semibold">
             دریافت پروفایل ناموفق بود
           </h1>
-          <p className="mb-6 text-sm leading-7 text-gray-500">{error}</p>
+          <p className="mb-6 text-sm leading-7 text-gray-500">
+            {error}
+          </p>
           <button
             onClick={() => void fetchProfile(true)}
             disabled={refreshing}
@@ -199,13 +336,13 @@ export default function ProfilePage() {
               حساب کاربری من
             </h1>
             <p className="mt-2 text-sm text-gray-500">
-              اطلاعات حساب خود را در این بخش مشاهده کنید.
+              اطلاعات حساب خود را مدیریت کنید.
             </p>
           </div>
 
           <button
             onClick={() => void fetchProfile(true)}
-            disabled={refreshing}
+            disabled={refreshing || saving}
             className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm transition hover:border-gray-400 disabled:opacity-60"
           >
             <RefreshCw
@@ -216,8 +353,16 @@ export default function ProfilePage() {
         </div>
 
         {error && (
-          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
-            {error}
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+            <p>{error}</p>
+          </div>
+        )}
+
+        {success && (
+          <div className="mb-6 flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm leading-6 text-green-800">
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
+            <p>{success}</p>
           </div>
         )}
 
@@ -228,7 +373,9 @@ export default function ProfilePage() {
                 {initial}
               </div>
               <p className="text-lg font-medium">{displayName}</p>
-              <p className="mt-2 text-xs text-white/60">عضو خانواده آمه لیلا</p>
+              <p className="mt-2 text-xs text-white/60">
+                عضو خانواده آمه لیلا
+              </p>
             </div>
 
             <nav className="p-3">
@@ -266,49 +413,162 @@ export default function ProfilePage() {
 
           <section className="min-w-0 space-y-6">
             <div className="rounded-2xl border border-gray-200 bg-white p-5 sm:p-8">
-              <div className="mb-7 flex items-start justify-between gap-4">
+              <div className="mb-7 flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-semibold">اطلاعات شخصی</h2>
                   <p className="mt-2 text-sm text-gray-500">
-                    اطلاعات زیر مستقیماً از سرور دریافت شده‌اند.
+                    مشخصات حساب کاربری خود را مشاهده و ویرایش کنید.
                   </p>
                 </div>
+
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#f5f1eb]">
                   <UserRound className="h-5 w-5" />
                 </div>
               </div>
 
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="rounded-xl border border-gray-100 bg-[#fdfcfb] p-5">
-                  <div className="mb-4 flex items-center gap-2 text-gray-400">
-                    <UserRound className="h-4 w-4" />
-                    <span className="text-xs">نام و نام خانوادگی</span>
+              {isEditing ? (
+                <form onSubmit={saveProfile} className="space-y-5">
+                  <div>
+                    <label className="mb-2 block text-sm font-medium">
+                      نام و نام خانوادگی
+                    </label>
+                    <div className="relative">
+                      <UserRound className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={form.name}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            name: e.target.value,
+                          }))
+                        }
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        placeholder="نام و نام خانوادگی"
+                        className="w-full rounded-xl border border-gray-200 bg-[#fdfcfb] py-3.5 pl-4 pr-12 text-sm outline-none transition focus:border-[#252525] focus:ring-2 focus:ring-[#252525]/5"
+                      />
+                    </div>
                   </div>
-                  <p className="break-words text-sm font-medium">
-                    {user?.name || user?.fullName || "ثبت نشده"}
-                  </p>
-                </div>
 
-                <div className="rounded-xl border border-gray-100 bg-[#fdfcfb] p-5">
-                  <div className="mb-4 flex items-center gap-2 text-gray-400">
-                    <Phone className="h-4 w-4" />
-                    <span className="text-xs">شماره موبایل</span>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium">
+                      آدرس ایمیل
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="email"
+                        value={form.email}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            email: e.target.value,
+                          }))
+                        }
+                        maxLength={254}
+                        placeholder="example@email.com"
+                        dir="ltr"
+                        className="w-full rounded-xl border border-gray-200 bg-[#fdfcfb] py-3.5 pl-4 pr-12 text-left text-sm outline-none transition focus:border-[#252525] focus:ring-2 focus:ring-[#252525]/5"
+                      />
+                    </div>
+                    <p className="mt-2 text-xs text-gray-400">
+                      وارد کردن ایمیل اختیاری است.
+                    </p>
                   </div>
-                  <p dir="ltr" className="text-right text-sm font-medium">
-                    {user?.phone || "ثبت نشده"}
-                  </p>
-                </div>
 
-                <div className="rounded-xl border border-gray-100 bg-[#fdfcfb] p-5 sm:col-span-2">
-                  <div className="mb-4 flex items-center gap-2 text-gray-400">
-                    <Mail className="h-4 w-4" />
-                    <span className="text-xs">آدرس ایمیل</span>
+                  <div>
+                    <label className="mb-2 block text-sm font-medium">
+                      شماره موبایل
+                    </label>
+                    <div className="relative">
+                      <Phone className="absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                      <input
+                        type="text"
+                        value={user?.phone || "ثبت نشده"}
+                        readOnly
+                        dir="ltr"
+                        className="w-full cursor-not-allowed rounded-xl border border-gray-100 bg-gray-50 py-3.5 pl-4 pr-12 text-left text-sm text-gray-500 outline-none"
+                      />
+                    </div>
+                    <p className="mt-2 text-xs text-gray-400">
+                      برای تغییر شماره موبایل باید دوباره آن را تأیید کنید.
+                    </p>
                   </div>
-                  <p className="break-all text-sm font-medium">
-                    {user?.email || "ایمیلی ثبت نشده است"}
-                  </p>
-                </div>
-              </div>
+
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#252525] px-6 py-3 text-sm text-white transition hover:bg-black disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {saving ? (
+                        <LoaderCircle className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )}
+                      {saving ? "در حال ذخیره..." : "ذخیره تغییرات"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={cancelEditing}
+                      disabled={saving}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 px-6 py-3 text-sm transition hover:bg-gray-50 disabled:opacity-60"
+                    >
+                      <X className="h-4 w-4" />
+                      انصراف
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="rounded-xl border border-gray-100 bg-[#fdfcfb] p-5">
+                      <div className="mb-4 flex items-center gap-2 text-gray-400">
+                        <UserRound className="h-4 w-4" />
+                        <span className="text-xs">
+                          نام و نام خانوادگی
+                        </span>
+                      </div>
+                      <p className="break-words text-sm font-medium">
+                        {user?.name || user?.fullName || "ثبت نشده"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-gray-100 bg-[#fdfcfb] p-5">
+                      <div className="mb-4 flex items-center gap-2 text-gray-400">
+                        <Phone className="h-4 w-4" />
+                        <span className="text-xs">شماره موبایل</span>
+                      </div>
+                      <p dir="ltr" className="text-right text-sm font-medium">
+                        {user?.phone || "ثبت نشده"}
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-gray-100 bg-[#fdfcfb] p-5 sm:col-span-2">
+                      <div className="mb-4 flex items-center gap-2 text-gray-400">
+                        <Mail className="h-4 w-4" />
+                        <span className="text-xs">آدرس ایمیل</span>
+                      </div>
+                      <p className="break-all text-sm font-medium">
+                        {user?.email || "ایمیلی ثبت نشده است"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6">
+                    <button
+                      onClick={startEditing}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#252525] px-6 py-3 text-sm text-white transition hover:bg-black"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      ویرایش اطلاعات
+                    </button>
+                  </div>
+                </>
+              )}
 
               <div className="mt-6 flex items-start gap-3 rounded-xl bg-[#f5f8f4] p-4">
                 <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-green-700" />
@@ -317,7 +577,7 @@ export default function ProfilePage() {
                     حساب شما با شماره موبایل تأیید شده است
                   </p>
                   <p className="mt-1 text-xs leading-6 text-green-800/70">
-                    دریافت اطلاعات حساب با توکن ورود ذخیره‌شده انجام می‌شود.
+                    اطلاعات حساب با توکن ورود ذخیره‌شده دریافت و به‌روزرسانی می‌شود.
                   </p>
                 </div>
               </div>

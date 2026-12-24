@@ -5,9 +5,9 @@ import axios from "axios";
    API CONFIG
 ========================================================= */
 
-export const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-  // process.env.NEXT_PUBLIC_API_URL || "https://ammeleyla-server.onrender.com/api";
+export const API_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api"
+).replace(/\/$/, "");
 
 export const api = axios.create({
   baseURL: API_URL,
@@ -37,7 +37,7 @@ api.interceptors.request.use(
 );
 
 /* =========================================================
-   TYPES
+   USER TYPES
 ========================================================= */
 
 export interface User {
@@ -50,6 +50,37 @@ export interface User {
   createdAt: string;
   updatedAt: string;
 }
+
+/* =========================================================
+   ADDRESS TYPES
+========================================================= */
+
+export interface Address {
+  _id: string;
+  user: string;
+  title: string;
+  recipientName: string;
+  phone: string;
+  province: string;
+  city: string;
+  address: string;
+  postalCode: string;
+  plaque?: string;
+  unit?: string;
+  description?: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AddressInput = Omit<
+  Address,
+  "_id" | "user" | "createdAt" | "updatedAt"
+>;
+
+/* =========================================================
+   PRODUCT TYPES
+========================================================= */
 
 export interface ProductImage {
   url: string;
@@ -105,6 +136,9 @@ export interface Category {
   updatedAt: string;
 }
 
+/* =========================================================
+   CART TYPES
+========================================================= */
 
 export interface CartItem {
   _id: string;
@@ -130,22 +164,26 @@ export interface Cart {
   items: CartItem[];
   totalItems: number;
   totalPrice: number;
-
-  // برای سازگاری با صفحه فعلی سبد خرید
   subtotal: number;
   discount: number;
   shipping: number;
   total: number;
-
   updatedAt?: string;
 }
 
+/* =========================================================
+   WISHLIST TYPES
+========================================================= */
 
 export interface WishlistItem {
   _id: string;
   product: Product;
   createdAt: string;
 }
+
+/* =========================================================
+   ORDER TYPES
+========================================================= */
 
 export interface OrderItem {
   product: string | Product;
@@ -218,6 +256,12 @@ export interface CompleteProfileResponse {
   user: User;
 }
 
+export interface ProfileResponse {
+  success: boolean;
+  message?: string;
+  user: User;
+}
+
 /* =========================================================
    AUTH API
 ========================================================= */
@@ -255,10 +299,19 @@ export const authApi = {
   },
 
   me: async () => {
-    const { data } = await api.get<{
-      success: boolean;
-      user: User;
-    }>("/auth/me");
+    const { data } = await api.get<ProfileResponse>("/auth/me");
+
+    return data;
+  },
+
+  updateProfile: async (params: {
+    name: string;
+    email: string;
+  }) => {
+    const { data } = await api.patch<ProfileResponse>(
+      "/auth/me",
+      params,
+    );
 
     return data;
   },
@@ -385,7 +438,6 @@ export const categoriesApi = {
   },
 };
 
-
 /* =========================================================
    CART API
 ========================================================= */
@@ -465,10 +517,9 @@ export const cartApi = {
 function normalizeCart(cart: Cart): Cart {
   const items = (cart.items ?? []).map((item) => ({
     ...item,
-    price: undefined,
+    price: item.variant.price,
     subtotal:
-      item.subtotal ??
-      item.variant.price * item.quantity,
+      item.subtotal ?? item.variant.price * item.quantity,
   }));
 
   const subtotal = items.reduce(
@@ -478,18 +529,14 @@ function normalizeCart(cart: Cart): Cart {
 
   return {
     ...cart,
-    items: items.map((item) => ({
-      ...item,
-      price: item.variant.price,
-    })) as CartItem[],
+    items,
     subtotal,
     discount: cart.discount ?? 0,
     shipping: cart.shipping ?? 0,
     total: cart.total ?? subtotal,
-    totalItems: cart.totalItems ?? items.reduce(
-      (sum, item) => sum + item.quantity,
-      0,
-    ),
+    totalItems:
+      cart.totalItems ??
+      items.reduce((sum, item) => sum + item.quantity, 0),
     totalPrice: cart.totalPrice ?? subtotal,
   };
 }
@@ -595,23 +642,67 @@ export const ordersApi = {
 
 export const userApi = {
   getProfile: async () => {
+    return authApi.me();
+  },
+
+  updateProfile: async (params: {
+    name: string;
+    email: string;
+  }) => {
+    return authApi.updateProfile(params);
+  },
+};
+
+/* =========================================================
+   ADDRESSES API
+========================================================= */
+
+export const addressesApi = {
+  getAll: async () => {
     const { data } = await api.get<{
       success: boolean;
-      user: User;
-    }>("/users/me");
+      addresses: Address[];
+    }>("/addresses");
 
     return data;
   },
 
-  updateProfile: async (params: {
-    name?: string;
-    email?: string;
-  }) => {
+  create: async (params: AddressInput) => {
+    const { data } = await api.post<{
+      success: boolean;
+      address: Address;
+    }>("/addresses", params);
+
+    return data;
+  },
+
+  update: async (
+    id: string,
+    params: Partial<AddressInput>,
+  ) => {
     const { data } = await api.patch<{
       success: boolean;
-      message: string;
-      user: User;
-    }>("/users/me", params);
+      address: Address;
+    }>(`/addresses/${id}`, params);
+
+    return data;
+  },
+
+  setDefault: async (id: string) => {
+    const { data } = await api.patch<{
+      success: boolean;
+      address: Address;
+    }>(`/addresses/${id}/default`, {});
+
+    return data;
+  },
+
+  delete: async (id: string) => {
+    const { data } = await api.delete<{
+      success: boolean;
+      deletedId: string;
+      newDefault: Address | null;
+    }>(`/addresses/${id}`);
 
     return data;
   },
