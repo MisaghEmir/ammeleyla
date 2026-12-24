@@ -53,13 +53,13 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: "/images/Ame_Leila_Fashion_Icon.png",
+        url: "/icon.png",
         type: "image/png",
         sizes: "512x512",
       },
     ],
-    shortcut: "/images/Ame_Leila_Fashion_Icon.png",
-    apple: "/images/Ame_Leila_Fashion_Icon.png",
+    shortcut: "/icon.png",
+    apple: "/icon.png",
   },
 
   alternates: {
