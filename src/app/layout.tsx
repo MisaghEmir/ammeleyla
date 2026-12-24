@@ -38,7 +38,7 @@ const ameLeilaFont = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://ammeleyla.vercel.app"),
+  metadataBase: new URL("https://www.ameleila.ir"),
 
   title: {
     default: "خرید آنلاین لباس زنانه، مردانه و بچگانه | عمه لیلا",
@@ -49,6 +49,18 @@ export const metadata: Metadata = {
     "در فروشگاه اینترنتی عمه لیلا، انواع لباس زنانه، مردانه و بچگانه، کیف، کفش، شال و روسری و اکسسوری را با تنوع بالا به‌صورت آنلاین خریداری کنید.",
 
   applicationName: "عمه لیلا",
+
+  icons: {
+    icon: [
+      {
+        url: "/Ame_Leila_Fashion_Icon.png",
+        type: "image/png",
+        sizes: "512x512",
+      },
+    ],
+    shortcut: "/Ame_Leila_Fashion_Icon.png",
+    apple: "/Ame_Leila_Fashion_Icon.png",
+  },
 
   alternates: {
     canonical: "/",
@@ -66,7 +78,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "fa_IR",
-    url: "https://ammeleyla.vercel.app",
+    url: "https://www.ameleila.ir",
     siteName: "عمه لیلا",
     title: "خرید آنلاین لباس | فروشگاه عمه لیلا",
     description:
